@@ -1,0 +1,83 @@
+{
+  "reelStripDefinitions": [
+    {
+      "name": "Reel 1",
+      "stops": [
+        { "name": "Jack" }, { "name": "Ten" }, { "name": "Pic1" }, { "name": "Pic1" },
+        { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Queen" },
+        { "name": "Scatter" }, { "name": "Nine" }, { "name": "Pic4" }, { "name": "Ace" },
+        { "name": "Pic3" }, { "name": "Jack" }, { "name": "Scatter" }, { "name": "Nine" },
+        { "name": "Pic2" }, { "name": "Ace" }, { "name": "Pic4" }, { "name": "Ace" },
+        { "name": "Pic3" }, { "name": "Jack" }, { "name": "Pic2" }, { "name": "Queen" },
+        { "name": "Pic5" }, { "name": "Ace" }, { "name": "Pic2" }, { "name": "Ten" },
+        { "name": "Pic3" }, { "name": "King" }, { "name": "Pic5" }, { "name": "Ten" },
+        { "name": "Pic3" }, { "name": "Queen" }, { "name": "Pic4" }, { "name": "Nine" },
+        { "name": "Pic2" }, { "name": "Queen" }, { "name": "Pic3" }, { "name": "Ace" },
+        { "name": "Pic5" }, { "name": "Ten" }, { "name": "Scatter" }, { "name": "Jack" },
+        { "name": "Pic2" }
+      ]
+    },
+    {
+      "name": "Reel 2",
+      "stops": [
+        { "name": "Jack" }, { "name": "Ten" }, { "name": "Pic1" }, { "name": "Pic1" },
+        { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Queen" },
+        { "name": "Pic4" }, { "name": "Nine" }, { "name": "Scatter" }, { "name": "Jack" },
+        { "name": "Pic3" }, { "name": "Nine" }, { "name": "Pic5" }, { "name": "King" },
+        { "name": "Pic2" }, { "name": "Nine" }, { "name": "Pic5" }, { "name": "King" },
+        { "name": "Pic3" }, { "name": "Jack" }, { "name": "Pic2" }, { "name": "King" },
+        { "name": "Pic5" }, { "name": "Ace" }, { "name": "Pic2" }, { "name": "Jack" },
+        { "name": "Pic4" }, { "name": "King" }, { "name": "Pic5" }, { "name": "Nine" },
+        { "name": "Pic3" }, { "name": "Queen" }, { "name": "Pic4" }, { "name": "Nine" },
+        { "name": "Pic2" }, { "name": "King" }, { "name": "Pic4" }, { "name": "Nine" },
+        { "name": "Pic3" }, { "name": "King" }, { "name": "Scatter" }, { "name": "Jack" },
+        { "name": "Wild" }
+      ]
+    },
+    {
+      "name": "Reel 3",
+      "stops": [
+        { "name": "Jack" }, { "name": "Ten" }, { "name": "Pic1" }, { "name": "Pic1" },
+        { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Queen" },
+        { "name": "Pic3" }, { "name": "Nine" }, { "name": "Scatter" }, { "name": "Ace" },
+        { "name": "Pic3" }, { "name": "Queen" }, { "name": "Pic4" }, { "name": "King" },
+        { "name": "Pic2" }, { "name": "Ace" }, { "name": "Pic4" }, { "name": "Ace" },
+        { "name": "Pic3" }, { "name": "King" }, { "name": "Pic2" }, { "name": "Queen" },
+        { "name": "Pic5" }, { "name": "Ace" }, { "name": "Pic2" }, { "name": "Ten" },
+        { "name": "Pic4" }, { "name": "King" }, { "name": "Pic5" }, { "name": "Ten" },
+        { "name": "Pic3" }, { "name": "Queen" }, { "name": "Pic4" }, { "name": "Ace" },
+        { "name": "Pic2" }, { "name": "Queen" }, { "name": "Pic4" }, { "name": "Ace" },
+        { "name": "Pic5" }, { "name": "Ten" }, { "name": "Scatter" }, { "name": "King" },
+        { "name": "Pic5" }, { "name": "Queen" }, { "name": "King" }, { "name": "Pic5" },
+        { "name": "King" }, { "name": "Wild" }
+      ]
+    },
+    {
+      "name": "Reel 4",
+      "stops": [
+        { "name": "King" }, { "name": "Jack" }, { "name": "Pic1" }, { "name": "Pic1" },
+        { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Ace" },
+        { "name": "Pic3" }, { "name": "Nine" }, { "name": "Pic4" }, { "name": "Pic2" },
+        { "name": "Jack" }, { "name": "Pic5" }, { "name": "Pic3" }, { "name": "Ten" },
+        { "name": "Pic2" }, { "name": "Ace" }, { "name": "Pic3" }, { "name": "Ten" },
+        { "name": "Pic2" }, { "name": "King" }, { "name": "Pic4" }, { "name": "Nine" },
+        { "name": "Pic3" }, { "name": "Ten" }, { "name": "Pic2" }, { "name": "Queen" },
+        { "name": "Pic3" }, { "name": "Jack" }, { "name": "Pic2" }, { "name": "Queen" },
+        { "name": "Pic5" }, { "name": "Nine" }, { "name": "Wild" }
+      ]
+    },
+    {
+      "name": "Reel 5",
+      "stops": [
+        { "name": "King" }, { "name": "Jack" }, { "name": "Pic1" }, { "name": "Pic1" },
+        { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Pic1" }, { "name": "Queen" },
+        { "name": "Pic5" }, { "name": "Nine" }, { "name": "Pic4" }, { "name": "Ace" },
+        { "name": "Queen" }, { "name": "Pic2" }, { "name": "Ten" }, { "name": "Pic5" },
+        { "name": "Queen" }, { "name": "Ace" }, { "name": "Pic2" }, { "name": "Ten" },
+        { "name": "Pic4" }, { "name": "King" }, { "name": "Pic3" }, { "name": "Nine" },
+        { "name": "Queen" }, { "name": "Pic2" }, { "name": "Jack" }, { "name": "Pic3" },
+        { "name": "Queen" }, { "name": "Wild" }
+      ]
+    }
+  ]
+}

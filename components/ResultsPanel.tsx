@@ -13,6 +13,11 @@ type Props = {
   onApply: (combo: WinCombo) => void;
 };
 
+/** "R2, R3" for a set of 0-based wild reel indices. */
+function placementLabel(wildReels: number[]): string {
+  return wildReels.map((r) => `R${r + 1}`).join(", ");
+}
+
 function ComboRow({
   combo,
   onApply,
@@ -21,12 +26,25 @@ function ComboRow({
   onApply: (c: WinCombo) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [placementIdx, setPlacementIdx] = useState(0);
+
+  const placements = combo.placements ?? [];
+  // Guard against a stale index if the combo (and its placements) changes.
+  const selected = placements[placementIdx] ?? placements[0];
+  const stops = selected?.stops ?? combo.stops;
+  // Only offer the picker when there's a real choice of where the wilds go.
+  const showPicker = combo.wildCount > 0 && placements.length > 1;
 
   const copy = () => {
-    if (!combo.stops) return;
-    navigator.clipboard.writeText(formatStops(combo.stops));
+    if (!stops) return;
+    navigator.clipboard.writeText(formatStops(stops));
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
+  };
+
+  const apply = () => {
+    if (!stops) return;
+    onApply({ ...combo, stops });
   };
 
   return (
@@ -39,13 +57,32 @@ function ComboRow({
           </span>
         )}
       </span>
-      {combo.available && combo.stops ? (
+      {combo.available && stops ? (
         <>
+          {showPicker && (
+            <select
+              value={placementIdx}
+              onChange={(e) => {
+                const idx = Number(e.target.value);
+                setPlacementIdx(idx);
+                const next = placements[idx];
+                if (next) onApply({ ...combo, stops: next.stops });
+              }}
+              title="Which reels the Wild lands on"
+              className="shrink-0 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs text-slate-700"
+            >
+              {placements.map((p, i) => (
+                <option key={p.wildReels.join(",")} value={i}>
+                  Wild @ {placementLabel(p.wildReels)}
+                </option>
+              ))}
+            </select>
+          )}
           <code className="flex-1 truncate rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">
-            [{combo.stops.join(",")}]
+            [{stops.join(",")}]
           </code>
           <button
-            onClick={() => onApply(combo)}
+            onClick={apply}
             className="rounded bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-500"
           >
             Apply

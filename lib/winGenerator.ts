@@ -1,5 +1,15 @@
-import { WinCombo } from "./types";
+import { WildPlacement, WinCombo } from "./types";
 import { distinctSymbols, isScatter, isWild } from "./reels";
+
+/** Every k-sized subset of `items`, as arrays preserving input order. */
+function combinations<T>(items: T[], k: number): T[][] {
+  if (k === 0) return [[]];
+  if (k > items.length) return [];
+  const [first, ...rest] = items;
+  const withFirst = combinations(rest, k - 1).map((c) => [first, ...c]);
+  const withoutFirst = combinations(rest, k);
+  return [...withFirst, ...withoutFirst];
+}
 
 /** Does a reel-strip symbol satisfy the target symbol? Wild substitutes only when `useWild`. */
 function matches(symbol: string, target: string, useWild: boolean): boolean {
@@ -34,9 +44,12 @@ function labelFor(target: string, count: number, wildCount: number): string {
  *
  * Reel 1 (index 0) is always the literal symbol — wilds never land on reel 1.
  * Reels 1..count-1 are filled with the symbol or a Wild; we emit one variant per
- * feasible wild-count (0 = pure, up to as many wilds as the strips allow). The
- * break reel (index `count`, when count < numReels) and any trailing reels are
- * set to a non-matching symbol so the line is exactly `count` long.
+ * feasible wild-count (0 = pure, up to as many wilds as the strips allow). Each
+ * variant carries every valid *placement* of its wilds across the flexible reels
+ * (reels that can show either the symbol or a wild), so the caller can pick which
+ * reels hold the wild rather than always the last ones. The break reel (index
+ * `count`, when count < numReels) and any trailing reels are set to a
+ * non-matching symbol so the line is exactly `count` long.
  *
  * Wild substitution is disabled entirely when `useWild` is false or the target is
  * a Scatter (wilds never complete a scatter line).
@@ -99,16 +112,8 @@ function buildCountVariants(
     tailStops[r] = stopForRowIndex(idx, payline[r], offset, reels[r].length);
   }
 
-  const variants: WinCombo[] = [];
-  for (let w = minWild; w <= maxWild; w++) {
-    // Wild reels = all forced ones + fill the rest from flexible (rightmost first).
-    const wildSet = new Set<number>(forcedWild);
-    flexible
-      .slice()
-      .reverse()
-      .slice(0, w - minWild)
-      .forEach((r) => wildSet.add(r));
-
+  // Build the stop set for one concrete choice of which reels are wild.
+  const stopsForWildSet = (wildSet: Set<number>): number[] => {
     const stops = new Array<number>(numReels);
     stops[0] = stopForRowIndex(tIdx[0], payline[0], offset, reels[0].length);
     for (let r = 1; r < count; r++) {
@@ -116,6 +121,25 @@ function buildCountVariants(
       stops[r] = stopForRowIndex(idx, payline[r], offset, reels[r].length);
     }
     for (let r = count; r < numReels; r++) stops[r] = tailStops[r];
+    return stops;
+  };
+
+  const variants: WinCombo[] = [];
+  for (let w = minWild; w <= maxWild; w++) {
+    // For this wild-count, enumerate every placement: the forced-wild reels plus
+    // each way to pick the remaining wilds from the flexible reels. Order the
+    // flexible reels rightmost-first so the default placement keeps the wilds at
+    // the end of the line (the original behaviour).
+    const flexRightFirst = flexible.slice().reverse();
+    const placements: WildPlacement[] = combinations(flexRightFirst, w - minWild).map(
+      (chosen) => {
+        const wildSet = new Set<number>([...forcedWild, ...chosen]);
+        return {
+          wildReels: [...wildSet].sort((a, b) => a - b),
+          stops: stopsForWildSet(wildSet),
+        };
+      }
+    );
 
     variants.push({
       symbol: target,
@@ -123,7 +147,8 @@ function buildCountVariants(
       wildCount: w,
       label: labelFor(target, count, w),
       available: true,
-      stops,
+      stops: placements[0].stops,
+      placements,
     });
 
     if (!allowWild) break; // only the pure variant when wilds are off

@@ -43,6 +43,16 @@ export const STRAIGHT_PAYLINE_ID = "straight";
 
 // ─── Generated win combination ──────────────────────────────────────────────
 
+/**
+ * One way to distribute the wilds of a combination across the winning reels.
+ * `wildReels` are 0-based reel indices that carry a Wild (reel 1 / index 0 is
+ * never included); `stops` is the matching reelStopPositions set.
+ */
+export type WildPlacement = {
+  wildReels: number[];
+  stops: number[];
+};
+
 export type WinCombo = {
   /** Target symbol name (the winning symbol) */
   symbol: string;
@@ -54,8 +64,13 @@ export type WinCombo = {
   label: string;
   /** True when a valid stop set exists for this combination */
   available: boolean;
-  /** reelStopPositions — one strip index per reel (present when available) */
+  /** reelStopPositions for the default placement (present when available) */
   stops?: number[];
+  /**
+   * Every valid wild placement for this combination (present when available).
+   * Length 1 when wildCount is 0; the first entry matches `stops`.
+   */
+  placements?: WildPlacement[];
   /** Why the combination could not be produced (present when unavailable) */
   reason?: string;
 };

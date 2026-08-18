@@ -7,6 +7,7 @@ import SlotGrid from "@/components/SlotGrid";
 import PaylineEditor from "@/components/PaylineEditor";
 import ResultsPanel from "@/components/ResultsPanel";
 import GeneratedResult from "@/components/GeneratedResult";
+import VerifyReels from "@/components/VerifyReels";
 import {
   GridConfig,
   ParsedReels,
@@ -157,9 +158,10 @@ export default function ReelGaffeTool() {
             </div>
           </div>
 
-          {/* Right: generated result (sticky) */}
-          <div className="lg:sticky lg:top-6 lg:self-start">
+          {/* Right: generated result + reel verifier (sticky) */}
+          <div className="flex flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
             <GeneratedResult stops={stops} label={resultLabel} />
+            <VerifyReels reels={parsed.reels} reelNames={parsed.reelNames} />
           </div>
         </div>
       )}

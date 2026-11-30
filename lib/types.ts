@@ -20,6 +20,16 @@ export type ParsedReels = {
   reels: string[][];
 };
 
+/**
+ * One named set of reels within an uploaded file. A simple file yields a single
+ * set; a file that names its strips `<prefix>_reel1..N` (e.g. `mummy_reel1`,
+ * `noMummy_reel1`) yields one set per prefix so the user can pick which to use.
+ */
+export type ReelSet = ParsedReels & { name: string };
+
+/** Result of parsing an uploaded reel-strip file: one or more selectable sets. */
+export type ParsedReelFile = { sets: ReelSet[] };
+
 // ─── Grid configuration ─────────────────────────────────────────────────────
 
 export type GridConfig = {
@@ -40,6 +50,13 @@ export type Payline = {
 
 /** Sentinel id for the built-in straight (offset-row) payline. */
 export const STRAIGHT_PAYLINE_ID = "straight";
+
+/**
+ * Win-generation mode:
+ *   • "oak"     — Type 1: of-a-kind wins on the straight offset row (no fixed shape).
+ *   • "pattern" — Type 2: wins along fixed shaped line patterns, reported by line number.
+ */
+export type WinMode = "oak" | "pattern";
 
 // ─── Generated win combination ──────────────────────────────────────────────
 

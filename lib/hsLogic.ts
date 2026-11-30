@@ -7,7 +7,7 @@
 
 export type Cell = {
   type: string;
-  value?: number;
+  value?: number | string;
   multiplier?: number | string;
   label?: string;
   tags?: Record<string, string>;
@@ -117,6 +117,7 @@ export type PrizePart =
   | { kind: "row" }
   | { kind: "col" }
   | { kind: "flatPosition" }
+  | { kind: "position"; format: PositionFormat }
   | { kind: "prizeValue"; valueType: "number" | "text" }
   | { kind: "tag"; tagName: string; options?: string[] }
   | { kind: "static"; value: string | number };
@@ -216,6 +217,13 @@ export function extractField(
   const cols = grid[0]?.length ?? 0;
   const posFormat = field.positionFormat ?? "colRow";
 
+  // In cascade mode, coins held from earlier spins were already reported in the
+  // spin they landed on — skip them so each spin only emits its newly-landed coins
+  // (consistent with how reelStops omits locked positions).
+  const cascade = context.sequenceMode === "cascade";
+  const locked = context.lockedPositions ?? new Set<string>();
+  const isHeld = (i: number, j: number) => cascade && locked.has(cellKey(i, j));
+
   switch (field.type) {
     case "reelStops": {
       const horizontal = posFormat === "flatIndexRowMajor";
@@ -253,6 +261,7 @@ export function extractField(
           const cell = grid[i][j];
           if (!field.coinType || cell.type === field.coinType) {
             if (cell.type === "EMPTY") continue;
+            if (isHeld(i, j)) continue;
             const pos = formatPosition(j, i, rows, cols, posFormat);
             const entry: any[] = Array.isArray(pos) ? [...pos] : [pos];
 
@@ -286,6 +295,7 @@ export function extractField(
         for (let i = 0; i < rows; i++) {
           const cell = grid[i][j];
           if (cell.type === "EMPTY") continue;
+          if (isHeld(i, j)) continue;
           if (field.coinType && cell.type !== field.coinType) continue;
 
           const pos = formatPosition(j, i, rows, cols, posFormat);
@@ -308,6 +318,7 @@ export function extractField(
       for (let j = 0; j < cols; j++) {
         for (let i = 0; i < rows; i++) {
           const cell = grid[i][j];
+          if (isHeld(i, j)) continue;
           if (cell.multiplier !== undefined && cell.multiplier !== "") {
             const pos = formatPosition(j, i, rows, cols, posFormat);
             const entry: any[] = Array.isArray(pos) ? [...pos] : [pos];
@@ -334,20 +345,31 @@ export function extractField(
       for (const [i, j] of walk) {
         const cell = grid[i][j];
         if (cell.type === "EMPTY") continue;
+        if (isHeld(i, j)) continue;
         if (field.coinType && cell.type !== field.coinType) continue;
 
-        const entry = template.map((part) => {
+        const entry = template.flatMap((part): any[] => {
           switch (part.kind) {
-            case "row": return i;
-            case "col": return j;
-            case "flatPosition": return horizontal ? i * cols + j : j * rows + i;
+            case "row": return [i];
+            case "col": return [j];
+            case "flatPosition": return [horizontal ? i * cols + j : j * rows + i];
+            case "position": {
+              const pos = formatPosition(j, i, rows, cols, part.format);
+              return Array.isArray(pos) ? pos : [pos];
+            }
             case "prizeValue":
-              return part.valueType === "text" ? cell.label ?? "" : cell.value ?? 0;
-            case "tag": return cell.tags?.[part.tagName] ?? "";
-            case "static": return part.value;
-            default: return null;
+              return [part.valueType === "text" ? cell.label ?? "" : cell.value ?? 0];
+            case "tag": return [cell.tags?.[part.tagName] ?? ""];
+            case "static": return [part.value];
+            default: return [];
           }
         });
+
+        // Skip coins whose entry has nothing meaningful (e.g. only an unselected tag),
+        // so unset parts don't emit empty results like [[]].
+        const meaningful = entry.some((v) => v !== "" && v !== null && v !== undefined);
+        if (!meaningful) continue;
+
         arr.push(entry);
       }
       return arr;

@@ -11,6 +11,8 @@ type Props = {
   offset: number;
   useWild: boolean;
   onApply: (combo: WinCombo) => void;
+  /** When set (Type 2), the pattern line the generated stops are shaped along. */
+  patternLabel?: string;
 };
 
 /** "R2, R3" for a set of 0-based wild reel indices. */
@@ -150,7 +152,14 @@ function Section({
   );
 }
 
-export default function ResultsPanel({ reels, payline, offset, useWild, onApply }: Props) {
+export default function ResultsPanel({
+  reels,
+  payline,
+  offset,
+  useWild,
+  onApply,
+  patternLabel,
+}: Props) {
   const grouped = useMemo(
     () => generateCombos(reels, payline, offset, useWild),
     [reels, payline, offset, useWild]
@@ -160,9 +169,16 @@ export default function ResultsPanel({ reels, payline, offset, useWild, onApply 
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Per-symbol combinations
-      </h3>
+      {patternLabel ? (
+        <div className="rounded-md bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">
+          Forcing wins along <span className="font-semibold">{patternLabel}</span> — pick a symbol
+          and count to land it along that shape.
+        </div>
+      ) : (
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Per-symbol combinations
+        </h3>
+      )}
       {symbols.map((sym) => (
         <Section key={sym} title={sym} combos={grouped[sym]} onApply={onApply} />
       ))}

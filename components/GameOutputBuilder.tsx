@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Cell,
   CoinConfig,
@@ -74,9 +74,84 @@ type GridProps = {
   coins: CoinConfig[];
   positionOrder: PositionOrder;
   fields: SchemaField[];
+  presetValues: string[];
 };
 
-function GenericGrid({ grid, setGrid, coins, positionOrder, fields }: GridProps) {
+// keep numbers numeric so the output stays unquoted; anything else is a custom text value
+const parseCoinValue = (raw: string): number | string =>
+  raw === "" || isNaN(Number(raw)) ? raw : Number(raw);
+
+// Coin value editor: free-text input + a click-to-open dropdown of preset values.
+function CoinValueInput({
+  value,
+  presetValues,
+  onChange,
+}: {
+  value: number | string;
+  presetValues: string[];
+  onChange: (val: number | string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const hasPresets = presetValues.length > 0;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative mt-0.5" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-stretch">
+        <input
+          type="text"
+          inputMode="text"
+          value={value}
+          placeholder="value"
+          onChange={(e) => onChange(parseCoinValue(e.target.value))}
+          className={`w-14 text-[10px] text-center px-1 ${inp} text-amber-700 ${
+            hasPresets ? "rounded-r-none border-r-0" : ""
+          }`}
+        />
+        {hasPresets && (
+          <button
+            type="button"
+            title="Show preset values"
+            onClick={() => setOpen((o) => !o)}
+            className="px-1 flex items-center text-[9px] leading-none text-slate-500 hover:text-indigo-600 bg-white border border-slate-300 rounded-r"
+          >
+            ▾
+          </button>
+        )}
+      </div>
+      {open && hasPresets && (
+        <div className="absolute z-30 left-0 top-full mt-0.5 min-w-[72px] max-h-40 overflow-y-auto bg-white border border-slate-300 rounded shadow-lg">
+          {presetValues.map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => {
+                onChange(parseCoinValue(v));
+                setOpen(false);
+              }}
+              className={`block w-full text-left text-[10px] px-2 py-1 hover:bg-indigo-50 ${
+                String(value) === v ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-amber-700"
+              }`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GenericGrid({ grid, setGrid, coins, positionOrder, fields, presetValues }: GridProps) {
   const handleClick = (i: number, j: number) => {
     setGrid((prev) => {
       const newGrid = prev.map((row) => row.map((cell) => ({ ...cell })));
@@ -127,19 +202,16 @@ function GenericGrid({ grid, setGrid, coins, positionOrder, fields }: GridProps)
                 </div>
 
                 {cell.value !== undefined && (
-                  <input
-                    type="number"
+                  <CoinValueInput
                     value={cell.value}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
+                    presetValues={presetValues}
+                    onChange={(val) => {
                       setGrid((prev) => {
                         const g = prev.map((r) => r.map((c) => ({ ...c })));
                         g[i][j].value = val;
                         return g;
                       });
                     }}
-                    className={`w-12 mt-0.5 text-[10px] text-center px-1 ${inp} text-amber-700`}
                   />
                 )}
 
@@ -283,6 +355,7 @@ function PositionField({
 const PRIZE_PART_KINDS: { value: PrizePart["kind"]; label: string }[] = [
   { value: "row", label: "Row" },
   { value: "col", label: "Col" },
+  { value: "position", label: "Position (col,row / flat)" },
   { value: "flatPosition", label: "Flat Position (grid order)" },
   { value: "prizeValue", label: "Prize Value" },
   { value: "tag", label: "Tag" },
@@ -305,6 +378,7 @@ function PrizePartRow({
       case "row": onChange({ kind: "row" }); break;
       case "col": onChange({ kind: "col" }); break;
       case "flatPosition": onChange({ kind: "flatPosition" }); break;
+      case "position": onChange({ kind: "position", format: "colRow" }); break;
       case "prizeValue": onChange({ kind: "prizeValue", valueType: "number" }); break;
       case "tag": onChange({ kind: "tag", tagName: "", options: [] }); break;
       case "static": onChange({ kind: "static", value: "" }); break;
@@ -322,6 +396,18 @@ function PrizePartRow({
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}
       </select>
+
+      {part.kind === "position" && (
+        <select
+          value={part.format}
+          onChange={(e) => onChange({ ...part, format: e.target.value as PositionFormat })}
+          className={`text-[10px] px-1.5 py-0.5 ${inp} text-indigo-700`}
+        >
+          {POSITION_FORMATS.map((f) => (
+            <option key={f.value} value={f.value}>{f.label}</option>
+          ))}
+        </select>
+      )}
 
       {part.kind === "prizeValue" && (
         <select
@@ -547,6 +633,10 @@ function ControlPanel({ onCreate, fields, setFields }: ControlPanelProps) {
       case "row": return "row";
       case "col": return "col";
       case "flatPosition": return "pos";
+      case "position":
+        return part.format === "colRow" ? "col,row"
+          : part.format === "rowCol" ? "row,col"
+          : "pos";
       case "prizeValue": return part.valueType === "text" ? "prize" : "prize#";
       case "tag": return part.tagName || "tag";
       case "static": return String(part.value);
@@ -937,6 +1027,12 @@ export default function GameOutputBuilder() {
   const [outputs, setOutputs] = useState<string[]>([]);
   const [fields, setFields] = useState<SchemaField[]>([]);
   const [lockedPositions, setLockedPositions] = useState<Set<string>>(new Set());
+  const [coinValues, setCoinValues] = useState("");
+
+  const presetValues = coinValues
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const livePreview =
     config && grid.length > 0
@@ -957,6 +1053,18 @@ export default function GameOutputBuilder() {
     setGrid(emptyGrid);
     setOutputs([]);
     setLockedPositions(new Set());
+  };
+
+  const handleReset = () => {
+    setOutputs([]);
+    setLockedPositions(new Set());
+    if (config) {
+      setGrid(
+        Array.from({ length: config.rows }, () =>
+          Array.from({ length: config.cols }, () => ({ type: "EMPTY" }))
+        )
+      );
+    }
   };
 
   const handleSpin = () => {
@@ -986,13 +1094,25 @@ export default function GameOutputBuilder() {
           <div className="flex-shrink-0">
             <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Grid</div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <GenericGrid grid={grid} setGrid={setGrid} coins={config.coins} positionOrder={config.positionOrder} fields={fields} />
+              <div className="mb-3 flex items-center gap-2">
+                <label className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 whitespace-nowrap">
+                  Coin values
+                </label>
+                <input
+                  type="text"
+                  value={coinValues}
+                  onChange={(e) => setCoinValues(e.target.value)}
+                  placeholder="Optional preset list, e.g. 10, 25, 50, 100, MINI, GRAND"
+                  className={`flex-1 px-2 py-1 text-xs ${inp}`}
+                />
+              </div>
+              <GenericGrid grid={grid} setGrid={setGrid} coins={config.coins} positionOrder={config.positionOrder} fields={fields} presetValues={presetValues} />
               <div className="mt-4 flex gap-3 items-center">
                 <button onClick={handleSpin}
                   className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                   Spin
                 </button>
-                <button onClick={() => { setOutputs([]); setLockedPositions(new Set()); }}
+                <button onClick={handleReset}
                   className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-2 rounded-lg text-sm transition-colors">
                   Reset
                 </button>

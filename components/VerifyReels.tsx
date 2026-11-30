@@ -16,6 +16,24 @@ function parseSymbols(raw: string): string[] {
     .filter((s) => s.length > 0);
 }
 
+const SYMBOL_ALIASES: Record<string, string> = {
+  nine: "9",
+  ten: "10",
+  j: "jack",
+  q: "queen",
+  k: "king",
+  a: "ace",
+  scat: "scatter",
+  sc: "scatter",
+  wld: "wild",
+};
+
+/** Canonical form: case/separator-insensitive, with common aliases unified. */
+function canonSymbol(s: string): string {
+  const k = s.trim().toLowerCase().replace(/[\s_\-.]+/g, "");
+  return SYMBOL_ALIASES[k] ?? k;
+}
+
 type ColStatus =
   | { kind: "empty" }
   | { kind: "match"; total: number }
@@ -32,7 +50,7 @@ function statusFor(pasted: string, actual: string[]): ColStatus {
       detail: `${got.length} pasted vs ${actual.length} in reel`,
     };
   }
-  const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const eq = (a: string, b: string) => canonSymbol(a) === canonSymbol(b);
   const diff = got.findIndex((s, i) => !eq(s, actual[i]));
   if (diff !== -1) {
     return {

@@ -1,4 +1,4 @@
-import { ParsedReels, ReelStripFile } from "./types";
+import { ParsedReelFile, ReelSet, ReelStripFile } from "./types";
 
 /** The symbol name treated as the wild (case-insensitive match). */
 export const WILD_NAME = "Wild";
@@ -12,11 +12,60 @@ export function isScatter(name: string): boolean {
   return name.trim().toLowerCase().includes("scatter");
 }
 
+/** A validated reel-strip definition: display name + ordered symbol names. */
+type RawDef = { name: string; symbols: string[] };
+
+/** Matches a strip name ending in `reel<n>`, capturing the set prefix and number. */
+const REEL_NAME_RE = /^(.*?)[ _-]*reel\s*0*(\d+)\s*$/i;
+
 /**
- * Parse an uploaded reel-strip file into the internal model.
+ * Group validated definitions into one or more named reel sets. When every strip
+ * is named `<prefix>reel<n>` and there are 2+ distinct prefixes, each prefix
+ * becomes its own set (reels ordered by number). Otherwise all strips form a
+ * single "Default" set, preserving their original order and names.
+ */
+function buildSets(defs: RawDef[]): ReelSet[] {
+  const matches = defs.map((d) => d.name.match(REEL_NAME_RE));
+
+  if (matches.every((m) => m !== null)) {
+    const order: string[] = [];
+    const groups = new Map<string, { num: number; def: RawDef }[]>();
+    matches.forEach((m, i) => {
+      const prefix = (m![1] || "").trim();
+      const num = parseInt(m![2], 10);
+      if (!groups.has(prefix)) {
+        groups.set(prefix, []);
+        order.push(prefix);
+      }
+      groups.get(prefix)!.push({ num, def: defs[i] });
+    });
+
+    if (order.length >= 2) {
+      return order.map((prefix) => {
+        const items = groups.get(prefix)!.slice().sort((a, b) => a.num - b.num);
+        return {
+          name: prefix || "Default",
+          reelNames: items.map((it) => `Reel ${it.num}`),
+          reels: items.map((it) => it.def.symbols),
+        };
+      });
+    }
+  }
+
+  return [
+    {
+      name: "Default",
+      reelNames: defs.map((d) => d.name),
+      reels: defs.map((d) => d.symbols),
+    },
+  ];
+}
+
+/**
+ * Parse an uploaded reel-strip file into one or more selectable reel sets.
  * Throws a descriptive Error if the shape is invalid.
  */
-export function parseReelFile(raw: unknown): ParsedReels {
+export function parseReelFile(raw: unknown): ParsedReelFile {
   const file = raw as ReelStripFile;
 
   if (!file || typeof file !== "object" || !Array.isArray(file.reelStripDefinitions)) {
@@ -26,10 +75,7 @@ export function parseReelFile(raw: unknown): ParsedReels {
     throw new Error("reelStripDefinitions is empty — no reels found.");
   }
 
-  const reelNames: string[] = [];
-  const reels: string[][] = [];
-
-  file.reelStripDefinitions.forEach((def, i) => {
+  const defs: RawDef[] = file.reelStripDefinitions.map((def, i) => {
     if (!def || !Array.isArray(def.stops)) {
       throw new Error(`Reel #${i + 1} is missing a "stops" array.`);
     }
@@ -42,11 +88,10 @@ export function parseReelFile(raw: unknown): ParsedReels {
     if (symbols.length === 0) {
       throw new Error(`Reel #${i + 1} has no stops.`);
     }
-    reelNames.push(def.name || `Reel ${i + 1}`);
-    reels.push(symbols);
+    return { name: def.name || `Reel ${i + 1}`, symbols };
   });
 
-  return { reelNames, reels };
+  return { sets: buildSets(defs) };
 }
 
 /** Distinct symbol names across all reels, in first-seen order. */

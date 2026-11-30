@@ -7,14 +7,10 @@ import SlotGrid from "@/components/SlotGrid";
 import PaylineEditor from "@/components/PaylineEditor";
 import ResultsPanel from "@/components/ResultsPanel";
 import GeneratedResult from "@/components/GeneratedResult";
+import PatternWins from "@/components/PatternWins";
 import VerifyReels from "@/components/VerifyReels";
-import {
-  GridConfig,
-  ParsedReels,
-  Payline,
-  STRAIGHT_PAYLINE_ID,
-  WinCombo,
-} from "@/lib/types";
+import { GridConfig, ParsedReels, Payline, WinCombo, WinMode } from "@/lib/types";
+import { defaultPatterns } from "@/lib/patterns";
 
 /**
  * The reel-strip gaffe tool: upload a reel-strip JSON, configure the grid,
@@ -28,36 +24,56 @@ export default function ReelGaffeTool() {
   const [stops, setStops] = useState<number[]>([]);
   const [resultLabel, setResultLabel] = useState<string | null>(null);
 
-  // Custom paylines (the straight/offset-row line is always implicit).
-  const [customPaylines, setCustomPaylines] = useState<Payline[]>([]);
-  const [activePaylineId, setActivePaylineId] = useState<string>(STRAIGHT_PAYLINE_ID);
+  // Win mode: "oak" (Type 1, of-a-kind) or "pattern" (Type 2, fixed shaped lines).
+  const [mode, setMode] = useState<WinMode>("oak");
 
-  // Whether Wild substitutes for symbols when generating win lines.
+  // Type 2 fixed line patterns (editable). Seeded from the built-in set on load.
+  const [patterns, setPatterns] = useState<Payline[]>([]);
+  const [activePatternId, setActivePatternId] = useState<string>("");
+
+  // Whether Wild substitutes for symbols when generating/detecting win lines.
   const [useWild, setUseWild] = useState<boolean>(true);
 
   // Collapsible "Pre-generated combinations" section.
   const [combosOpen, setCombosOpen] = useState<boolean>(true);
 
   const numReels = parsed?.reels.length ?? 0;
+  const clamp = (r: number) => Math.max(0, Math.min(r, config.rows - 1));
 
-  // Active payline as a row-per-reel array, clamped to the current grid height.
-  const activePaylineRows = useMemo(() => {
-    const clamp = (r: number) => Math.max(0, Math.min(r, config.rows - 1));
-    if (activePaylineId === STRAIGHT_PAYLINE_ID) {
-      return new Array(numReels).fill(clamp(config.offset));
+  const activePattern = useMemo(
+    () => patterns.find((p) => p.id === activePatternId) ?? patterns[0] ?? null,
+    [patterns, activePatternId]
+  );
+
+  // Win generation always lands the winning symbols on the fixed offset row.
+  const offsetRows = useMemo(
+    () => new Array(numReels).fill(clamp(config.offset)),
+    [numReels, config.rows, config.offset]
+  );
+
+  // Rows the generator shapes stops along, and the grid overlay highlights.
+  // Type 1 → straight offset row; Type 2 → the active pattern's shape.
+  const generatorRows = useMemo(() => {
+    if (mode === "pattern" && activePattern) {
+      return Array.from({ length: numReels }, (_, i) => clamp(activePattern.rows[i] ?? config.offset));
     }
-    const p = customPaylines.find((x) => x.id === activePaylineId);
-    if (!p) return new Array(numReels).fill(clamp(config.offset));
-    return Array.from({ length: numReels }, (_, i) => clamp(p.rows[i] ?? config.offset));
-  }, [activePaylineId, customPaylines, numReels, config.rows, config.offset]);
+    return offsetRows;
+  }, [mode, activePattern, numReels, config.rows, config.offset, offsetRows]);
+
+  const resetPatterns = () => {
+    const d = defaultPatterns(config.rows, numReels);
+    setPatterns(d);
+    setActivePatternId(d[0]?.id ?? "");
+  };
 
   const handleLoaded = (p: ParsedReels, name: string) => {
     setParsed(p);
     setFileName(name);
     setStops(new Array(p.reels.length).fill(0));
     setResultLabel(null);
-    setCustomPaylines([]);
-    setActivePaylineId(STRAIGHT_PAYLINE_ID);
+    const d = defaultPatterns(config.rows, p.reels.length);
+    setPatterns(d);
+    setActivePatternId(d[0]?.id ?? "");
   };
 
   const setStop = (reelIndex: number, stop: number) => {
@@ -73,7 +89,8 @@ export default function ReelGaffeTool() {
     if (!combo.stops) return;
     setStops(combo.stops);
     const wildTag = combo.wildCount > 0 ? ` +${combo.wildCount}W` : "";
-    setResultLabel(`${combo.symbol} × ${combo.count}${wildTag}`);
+    const line = mode === "pattern" && activePattern ? ` · ${activePattern.name}` : "";
+    setResultLabel(`${combo.symbol} × ${combo.count}${wildTag}${line}`);
   };
 
   return (
@@ -113,14 +130,19 @@ export default function ReelGaffeTool() {
             {/* Win paylines — above the reel grid */}
             <div className="rounded-lg border border-slate-200 bg-white p-4">
               <PaylineEditor
+                mode={mode}
+                setMode={setMode}
                 numReels={numReels}
-                reelNames={parsed.reelNames}
                 rows={config.rows}
                 offset={config.offset}
-                customPaylines={customPaylines}
-                setCustomPaylines={setCustomPaylines}
-                activeId={activePaylineId}
-                setActiveId={setActivePaylineId}
+                patterns={patterns}
+                setPatterns={setPatterns}
+                activePatternId={activePatternId}
+                setActivePatternId={setActivePatternId}
+                resetPatterns={resetPatterns}
+                reels={parsed.reels}
+                stops={stops}
+                useWild={useWild}
               />
             </div>
 
@@ -130,7 +152,7 @@ export default function ReelGaffeTool() {
               config={config}
               stops={stops}
               setStop={setStop}
-              paylineRows={activePaylineRows}
+              paylineRows={generatorRows}
             />
 
             {/* Pre-generated combinations — collapsible */}
@@ -146,13 +168,22 @@ export default function ReelGaffeTool() {
               </button>
               {combosOpen && (
                 <div className="border-t border-slate-100 p-4">
-                  <ResultsPanel
-                    reels={parsed.reels}
-                    payline={activePaylineRows}
-                    offset={config.offset}
-                    useWild={useWild}
-                    onApply={applyCombo}
-                  />
+                  {mode === "pattern" && !activePattern ? (
+                    <p className="rounded bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                      Add or select a pattern above to generate wins along a line.
+                    </p>
+                  ) : (
+                    <ResultsPanel
+                      reels={parsed.reels}
+                      payline={generatorRows}
+                      offset={config.offset}
+                      useWild={useWild}
+                      onApply={applyCombo}
+                      patternLabel={
+                        mode === "pattern" && activePattern ? activePattern.name : undefined
+                      }
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -161,6 +192,16 @@ export default function ReelGaffeTool() {
           {/* Right: generated result + reel verifier (sticky) */}
           <div className="flex flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
             <GeneratedResult stops={stops} label={resultLabel} />
+            {mode === "pattern" && (
+              <PatternWins
+                reels={parsed.reels}
+                stops={stops}
+                patterns={patterns}
+                offset={config.offset}
+                rows={config.rows}
+                useWild={useWild}
+              />
+            )}
             <VerifyReels reels={parsed.reels} reelNames={parsed.reelNames} />
           </div>
         </div>

@@ -9,7 +9,7 @@ import ResultsPanel from "@/components/ResultsPanel";
 import GeneratedResult from "@/components/GeneratedResult";
 import PatternWins from "@/components/PatternWins";
 import VerifyReels from "@/components/VerifyReels";
-import { GridConfig, ParsedReels, Payline, WinCombo, WinMode } from "@/lib/types";
+import { GridConfig, ParsedReels, ReelSet, Payline, WinCombo, WinMode } from "@/lib/types";
 import { defaultPatterns } from "@/lib/patterns";
 
 /**
@@ -19,6 +19,7 @@ import { defaultPatterns } from "@/lib/patterns";
  */
 export default function ReelGaffeTool() {
   const [parsed, setParsed] = useState<ParsedReels | null>(null);
+  const [allSets, setAllSets] = useState<ReelSet[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [config, setConfig] = useState<GridConfig>({ rows: 3, offset: 1 });
   const [stops, setStops] = useState<number[]>([]);
@@ -96,7 +97,7 @@ export default function ReelGaffeTool() {
   return (
     <div>
       <section className="mb-6">
-        <FileUpload onLoaded={handleLoaded} loadedName={fileName} />
+        <FileUpload onLoaded={handleLoaded} onSets={setAllSets} loadedName={fileName} />
       </section>
 
       {!parsed ? (
@@ -202,7 +203,7 @@ export default function ReelGaffeTool() {
                 useWild={useWild}
               />
             )}
-            <VerifyReels reels={parsed.reels} reelNames={parsed.reelNames} />
+            <VerifyReels sets={allSets} fallback={parsed} />
           </div>
         </div>
       )}

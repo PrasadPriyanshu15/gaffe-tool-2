@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 
+import { ParsedReels, ReelSet } from "@/lib/types";
+
 type Props = {
-  /** Actual reel strips from the loaded JSON — reels[i] = symbol names down reel i. */
-  reels: string[][];
-  reelNames: string[];
+  /** Every reel set in the loaded file (A, B, C…). */
+  sets: ReelSet[];
+  /** The currently loaded set, used when `sets` is empty. */
+  fallback: ParsedReels;
 };
 
 /** Split pasted text into symbol names (one per line or comma), trimmed, no blanks. */
@@ -92,7 +95,10 @@ function StatusBadge({ status }: { status: ColStatus }) {
   );
 }
 
-export default function VerifyReels({ reels, reelNames }: Props) {
+export default function VerifyReels({ sets, fallback }: Props) {
+  const [setName, setSetName] = useState<string>("");
+  const chosen = sets.find((s) => s.name === setName) ?? sets[0] ?? null;
+  const { reels, reelNames } = chosen ?? fallback;
   const [inputs, setInputs] = useState<string[]>(() => reels.map(() => ""));
 
   // Keep the inputs array in sync if a different file (with more/fewer reels) loads.
@@ -115,6 +121,22 @@ export default function VerifyReels({ reels, reelNames }: Props) {
     <div className="rounded-lg border border-slate-200 bg-white p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-800">Verify</h2>
+        {sets.length > 1 && (
+          <select
+            value={chosen?.name ?? ""}
+            onChange={(e) => {
+              setSetName(e.target.value);
+              setInputs(reels.map(() => ""));
+            }}
+            className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-700 outline-none focus:border-indigo-400"
+          >
+            {sets.map((s) => (
+              <option key={s.name} value={s.name}>
+                Set {s.name}
+              </option>
+            ))}
+          </select>
+        )}
         {touched && (
           <span
             className={`rounded px-2 py-0.5 text-xs font-semibold ${

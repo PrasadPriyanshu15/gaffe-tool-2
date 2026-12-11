@@ -6,10 +6,12 @@ import { ParsedReels, ReelSet } from "@/lib/types";
 
 type Props = {
   onLoaded: (parsed: ParsedReels, fileName: string) => void;
+  /** Called with every set found in the file (length 1 for a simple file). */
+  onSets?: (sets: ReelSet[]) => void;
   loadedName?: string | null;
 };
 
-export default function FileUpload({ onLoaded, loadedName }: Props) {
+export default function FileUpload({ onLoaded, onSets, loadedName }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -31,6 +33,7 @@ export default function FileUpload({ onLoaded, loadedName }: Props) {
       const json = JSON.parse(text);
       const { sets } = parseReelFile(json);
       setFileName(file.name);
+      onSets?.(sets);
       if (sets.length > 1) {
         setSets(sets);
         load(sets[0], file.name, true);
@@ -78,7 +81,7 @@ export default function FileUpload({ onLoaded, loadedName }: Props) {
           Format: {"{"} reelStripDefinitions: [{"{"} name, stops: [{"{"} name {"}"}] {"}"}] {"}"}
         </p>
         <p className="mt-0.5 text-xs text-slate-400">
-          Tip: name strips <code>mummy_reel1…</code>, <code>noMummy_reel1…</code> to define multiple selectable sets.
+          Tip: name strips <code>mummy_reel1…</code>, <code>noMummy_reel1…</code> or <code>Reel 1_A…</code>, <code>Reel 1_B…</code> to define multiple selectable sets.
         </p>
         <input
           ref={inputRef}
@@ -96,25 +99,22 @@ export default function FileUpload({ onLoaded, loadedName }: Props) {
       {sets && sets.length > 1 && (
         <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
           <p className="mb-2 text-xs font-medium text-slate-600">
-            Multiple reel sets found — choose which to use:
+            Multiple reel sets found (e.g. Reel 1_A…5_A, Reel 1_B…5_B) — choose which to use:
           </p>
-          <div className="flex flex-wrap gap-2">
+          <select
+            value={activeSet ?? ""}
+            onChange={(e) => {
+              const set = sets.find((x) => x.name === e.target.value);
+              if (set && fileName) load(set, fileName, true);
+            }}
+            className="rounded border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700 outline-none focus:border-indigo-400"
+          >
             {sets.map((s) => (
-              <button
-                key={s.name}
-                type="button"
-                onClick={() => fileName && load(s, fileName, true)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                  activeSet === s.name
-                    ? "border-indigo-500 bg-indigo-600 text-white"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-indigo-400"
-                }`}
-              >
-                {s.name}
-                <span className="ml-1 opacity-70">({s.reels.length} reels)</span>
-              </button>
+              <option key={s.name} value={s.name}>
+                {s.name} ({s.reels.length} reels)
+              </option>
             ))}
-          </div>
+          </select>
         </div>
       )}
 

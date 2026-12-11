@@ -17,6 +17,17 @@ type RawDef = { name: string; symbols: string[] };
 
 /** Matches a strip name ending in `reel<n>`, capturing the set prefix and number. */
 const REEL_NAME_RE = /^(.*?)[ _-]*reel\s*0*(\d+)\s*$/i;
+/** Matches a strip name like `Reel 3_A` / `reel3-B`, capturing number and set suffix. */
+const REEL_SUFFIX_RE = /^\s*reel[\s_-]*0*(\d+)[\s_-]+(\S.*?)\s*$/i;
+
+/** Split a strip name into its set label and reel number, or null if neither style matches. */
+function matchReelName(name: string): { group: string; num: number } | null {
+  const p = name.match(REEL_NAME_RE);
+  if (p) return { group: (p[1] || "").trim(), num: parseInt(p[2], 10) };
+  const s = name.match(REEL_SUFFIX_RE);
+  if (s) return { group: s[2].trim(), num: parseInt(s[1], 10) };
+  return null;
+}
 
 /**
  * Group validated definitions into one or more named reel sets. When every strip
@@ -25,14 +36,14 @@ const REEL_NAME_RE = /^(.*?)[ _-]*reel\s*0*(\d+)\s*$/i;
  * single "Default" set, preserving their original order and names.
  */
 function buildSets(defs: RawDef[]): ReelSet[] {
-  const matches = defs.map((d) => d.name.match(REEL_NAME_RE));
+  const matches = defs.map((d) => matchReelName(d.name));
 
   if (matches.every((m) => m !== null)) {
     const order: string[] = [];
     const groups = new Map<string, { num: number; def: RawDef }[]>();
     matches.forEach((m, i) => {
-      const prefix = (m![1] || "").trim();
-      const num = parseInt(m![2], 10);
+      const prefix = m!.group;
+      const num = m!.num;
       if (!groups.has(prefix)) {
         groups.set(prefix, []);
         order.push(prefix);
